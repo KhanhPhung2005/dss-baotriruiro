@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+.cache/
+.npm-cache/
+.npmrc
+.env
+.env.local
+**/.env
+**/.env.local
+*.tsbuildinfo
+*.log
+.DS_Store
+.idea/
+.vscode/

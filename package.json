@@ -1,0 +1,34 @@
+{
+  "name": "risk-maintenance-dss",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "dev:api": "npm run start:dev --workspace @dss/api",
+    "dev:web": "npm run dev --workspace @dss/web",
+    "build": "npm run build --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run test --workspaces",
+    "lint": "eslint apps/api/src apps/web/src scripts",
+    "format:check": "prettier --check \"apps/**/*.{ts,tsx,css,html,json}\" \"docs/**/*.md\" README.md package.json compose.yaml",
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "db:migrate": "npm run migration:run --workspace @dss/api",
+    "db:seed": "npm run seed --workspace @dss/api",
+    "demo:populate": "npm run demo:populate --workspace @dss/api",
+    "admin:create": "npm run admin:create --workspace @dss/api",
+    "db:verify-schema": "node scripts/verify-schema.cjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.16",
+    "eslint": "^10.15.0",
+    "prettier": "^3.10.1",
+    "typescript-eslint": "^8.73.0"
+  }
+}
