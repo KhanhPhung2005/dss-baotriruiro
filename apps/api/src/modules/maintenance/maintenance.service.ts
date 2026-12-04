@@ -15,6 +15,7 @@ import {
   AssignmentDto,
   AvailabilityDto,
   CompleteWorkDto,
+  CreateOperatingPeriodDto,
   DecisionDto,
   MaterialDto,
   OptionDto,
@@ -70,6 +71,17 @@ export class MaintenanceService {
     const rows = (await manager.query(sql, params)) as T[];
     if (!rows[0]) throw new NotFoundException(message);
     return rows[0];
+  }
+
+  async deleteOperatingPeriod(id: string) {
+    const rows = await this.db.query(
+      `DELETE FROM asset_operating_periods WHERE id = $1 RETURNING id::text AS id`,
+      [id],
+    );
+    if (!rows[0]) {
+      throw new NotFoundException('Không tìm thấy kỳ giờ vận hành');
+    }
+    return { deleted: true, id: rows[0].id };
   }
 
   async materials() {
@@ -1234,7 +1246,16 @@ export class MaintenanceService {
   async report(query: ReportQueryDto) {
     if (query.from && query.to && new Date(query.from) > new Date(query.to))
       throw new BadRequestException('Ngày bắt đầu phải trước ngày kết thúc');
-    const [assets, risks, requests, works, costs, incidents, effectiveness] =
+    const [
+      assets,
+      risks,
+      requests,
+      works,
+      costs,
+      incidents,
+      effectiveness,
+      operating,
+    ] =
       await Promise.all([
         this.db.query(
           `SELECT status, count(*)::int AS count FROM assets GROUP BY status`,
@@ -1293,7 +1314,25 @@ export class MaintenanceService {
            AND ($2::timestamptz IS NULL OR ac.accepted_at <= $2)`,
           [query.from ?? null, query.to ?? null],
         ),
+        this.db.query(
+          `SELECT COALESCE(SUM(operating_hours), 0)::numeric(14,2)::text AS "totalHours"
+         FROM asset_operating_periods
+         WHERE ($1::timestamptz IS NULL OR period_end >= $1::date)
+           AND ($2::timestamptz IS NULL OR period_start <= $2::date)`,
+          [query.from ?? null, query.to ?? null],
+        ),
       ]);
+    const totalOperatingHours = Number(operating[0]?.totalHours ?? 0);
+    const incidentCount = Number(incidents[0]?.incidentCount ?? 0);
+    let mtbfHours: string | null = null;
+    let mtbfReason: string | null =
+      'Chưa có lịch sử giờ vận hành theo kỳ để tính MTBF';
+    if (totalOperatingHours > 0 && incidentCount > 0) {
+      mtbfHours = (totalOperatingHours / incidentCount).toFixed(2);
+      mtbfReason = null;
+    } else if (totalOperatingHours > 0 && incidentCount === 0) {
+      mtbfReason = 'Chưa có sự cố trong kỳ để tính MTBF (tránh chia cho 0)';
+    }
     return {
       generatedAt: new Date().toISOString(),
       period: query,
@@ -1305,10 +1344,72 @@ export class MaintenanceService {
       incidents: incidents[0],
       effectiveness: {
         ...effectiveness[0],
-        mtbfHours: null,
-        mtbfReason: 'Chưa có lịch sử giờ vận hành theo kỳ để tính MTBF',
+        totalOperatingHours: operating[0]?.totalHours ?? '0',
+        mtbfHours,
+        mtbfReason,
       },
     };
+  }
+
+  async listOperatingPeriods(assetId?: string) {
+    return this.db.query(
+      `SELECT p.id::text AS id, p.asset_id::text AS "assetId",
+              a.code AS "assetCode", a.name AS "assetName",
+              p.period_start::text AS "periodStart",
+              p.period_end::text AS "periodEnd",
+              p.operating_hours::text AS "operatingHours",
+              p.notes, p.created_at AS "createdAt"
+       FROM asset_operating_periods p
+       JOIN assets a ON a.id = p.asset_id
+       WHERE ($1::bigint IS NULL OR p.asset_id = $1::bigint)
+       ORDER BY p.period_end DESC, p.id DESC`,
+      [assetId ?? null],
+    );
+  }
+
+  async createOperatingPeriod(
+    input: CreateOperatingPeriodDto,
+    actorId: string,
+  ) {
+    if (input.periodEnd < input.periodStart) {
+      throw new BadRequestException(
+        'Ngày kết thúc kỳ phải lớn hơn hoặc bằng ngày bắt đầu',
+      );
+    }
+    const rows = await this.db.query(
+      `INSERT INTO asset_operating_periods
+         (asset_id, period_start, period_end, operating_hours, notes, recorded_by)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (asset_id, period_start, period_end)
+       DO UPDATE SET operating_hours = EXCLUDED.operating_hours,
+                     notes = EXCLUDED.notes,
+                     recorded_by = EXCLUDED.recorded_by
+       RETURNING id::text AS id, asset_id::text AS "assetId",
+                 period_start::text AS "periodStart",
+                 period_end::text AS "periodEnd",
+                 operating_hours::text AS "operatingHours",
+                 notes, created_at AS "createdAt"`,
+      [
+        input.assetId,
+        input.periodStart,
+        input.periodEnd,
+        input.operatingHours,
+        input.notes ?? null,
+        actorId,
+      ],
+    );
+    return rows[0];
+  }
+
+  async deleteOperatingPeriod(id: string) {
+    const rows = await this.db.query(
+      `DELETE FROM asset_operating_periods WHERE id = $1 RETURNING id::text AS id`,
+      [id],
+    );
+    if (!rows[0]) {
+      throw new NotFoundException('Không tìm thấy kỳ giờ vận hành');
+    }
+    return { deleted: true, id: rows[0].id };
   }
 
   async excelReport(query: ReportQueryDto): Promise<Buffer> {
@@ -1353,7 +1454,11 @@ export class MaintenanceService {
       'Mức giảm R trung bình',
       report.effectiveness.averageRiskReduction ?? 'Thiếu dữ liệu',
     ]);
-    sheet.addRow(['Hiệu quả', 'MTBF giờ', report.effectiveness.mtbfReason]);
+    sheet.addRow([
+      'Hiệu quả',
+      'MTBF giờ',
+      report.effectiveness.mtbfHours ?? report.effectiveness.mtbfReason,
+    ]);
     sheet.getRow(1).font = { bold: true, size: 16 };
     sheet.getRow(4).font = { bold: true };
     sheet.getRow(4).fill = {

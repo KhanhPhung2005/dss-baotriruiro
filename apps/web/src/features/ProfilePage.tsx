@@ -47,6 +47,7 @@ export function ProfilePage() {
           <h1>Thông tin cá nhân</h1>
         </div>
       </div>
+      <div className="profile-grid">
       <section className="panel narrow">
         <dl className="detail-list">
           <dt>Họ tên</dt>
@@ -94,6 +95,7 @@ export function ProfilePage() {
           <button disabled={busy}>{busy ? 'Đang lưu…' : 'Đổi mật khẩu'}</button>
         </form>
       </section>
+      </div>
     </>
   );
 }

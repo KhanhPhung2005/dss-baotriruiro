@@ -234,3 +234,11 @@ export class ReportQueryDto {
   @IsOptional() @IsISO8601() from?: string;
   @IsOptional() @IsISO8601() to?: string;
 }
+
+export class CreateOperatingPeriodDto {
+  @IsString() @Matches(/^[1-9][0-9]*$/) assetId!: string;
+  @IsISO8601() periodStart!: string;
+  @IsISO8601() periodEnd!: string;
+  @Type(() => Number) @IsNumber() @Min(0) operatingHours!: number;
+  @IsOptional() @IsString() notes?: string;
+}

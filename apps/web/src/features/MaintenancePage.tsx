@@ -12,6 +12,16 @@ type Material = {
   stock: string;
 };
 type Skill = { id: string; code: string; name: string };
+type OperatingPeriod = {
+  id: string;
+  assetId: string;
+  assetCode: string;
+  assetName: string;
+  periodStart: string;
+  periodEnd: string;
+  operatingHours: string;
+  notes: string | null;
+};
 type Option = {
   id: string;
   assessmentId: string;
@@ -84,8 +94,9 @@ type Report = {
     pairedCount: number;
     improvedCount: number;
     averageRiskReduction: string | null;
-    mtbfHours: null;
-    mtbfReason: string;
+    mtbfHours: string | null;
+    mtbfReason: string | null;
+    totalOperatingHours?: string;
   };
 };
 
@@ -174,6 +185,72 @@ export function MaintenancePage() {
     until: '',
     reason: '',
   });
+  const [opForm, setOpForm] = useState({
+    assetId: '',
+    periodStart: '',
+    periodEnd: '',
+    operatingHours: '',
+    notes: '',
+  });
+  const operatingPeriods = useQuery({
+    queryKey: ['operating-periods'],
+    queryFn: () =>
+      request<OperatingPeriod[]>('/maintenance/operating-periods'),
+  });
+
+  async function submitOperatingPeriod(e: FormEvent) {
+    e.preventDefault();
+    setMessage('');
+    setError('');
+    try {
+      await request('/maintenance/operating-periods', {
+        method: 'POST',
+        body: JSON.stringify({
+          assetId: opForm.assetId,
+          periodStart: opForm.periodStart,
+          periodEnd: opForm.periodEnd,
+          operatingHours: Number(opForm.operatingHours),
+          notes: opForm.notes || undefined,
+        }),
+      });
+      setOpForm({
+        assetId: '',
+        periodStart: '',
+        periodEnd: '',
+        operatingHours: '',
+        notes: '',
+      });
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: ['operating-periods'] }),
+        cache.invalidateQueries({ queryKey: ['maintenance-report'] }),
+      ]);
+      setMessage('Đã lưu giờ vận hành theo kỳ và cập nhật MTBF.');
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Không lưu được giờ vận hành.',
+      );
+    }
+  }
+
+  async function deleteOperatingPeriod(id: string) {
+    setMessage('');
+    setError('');
+    try {
+      await request(`/maintenance/operating-periods/${id}`, {
+        method: 'DELETE',
+      });
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: ['operating-periods'] }),
+        cache.invalidateQueries({ queryKey: ['maintenance-report'] }),
+      ]);
+      setMessage('Đã xoá kỳ giờ vận hành và cập nhật MTBF.');
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Không xoá được giờ vận hành.',
+      );
+    }
+  }
+
   const [selectedWork, setSelectedWork] = useState('');
   const [assignment, setAssignment] = useState({
     userId: '',
@@ -313,7 +390,13 @@ export function MaintenancePage() {
         'Mức giảm R trung bình',
         report.data.effectiveness.averageRiskReduction ?? 'Thiếu dữ liệu',
       ],
-      ['Hiệu quả', 'MTBF giờ', 'Thiếu lịch sử giờ vận hành'],
+      [
+        'Hiệu quả',
+        'MTBF giờ',
+        report.data.effectiveness.mtbfHours ??
+          report.data.effectiveness.mtbfReason ??
+          'Thiếu dữ liệu',
+      ],
     ];
     const csv =
       '\uFEFF' +
@@ -1609,13 +1692,137 @@ export function MaintenancePage() {
           ; cặp đánh giá trước/sau:{' '}
           {report.data?.effectiveness.pairedCount ?? '—'}; mức giảm R trung
           bình:{' '}
-          {report.data?.effectiveness.averageRiskReduction ?? 'thiếu dữ liệu'}.
-          MTBF chưa tính vì thiếu lịch sử giờ vận hành theo kỳ.
+          {report.data?.effectiveness.averageRiskReduction ?? 'thiếu dữ liệu'}.{' '}
+          {report.data?.effectiveness.mtbfHours
+            ? `MTBF: ${report.data.effectiveness.mtbfHours} giờ (tổng ${report.data.effectiveness.totalOperatingHours ?? '0'} giờ vận hành).`
+            : (report.data?.effectiveness.mtbfReason ??
+              'MTBF chưa tính vì thiếu lịch sử giờ vận hành theo kỳ.')}
         </p>
         <p className="note">
           Số liệu từ bản ghi hiện có. Chỉ tính chi phí công việc đã ghi; thiết
           bị chưa có đánh giá không được xem là rủi ro thấp.
         </p>
+      </section>
+
+      <section className="card">
+        <h3>6. Lịch sử giờ vận hành theo kỳ (MTBF)</h3>
+        <form
+          onSubmit={submitOperatingPeriod}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+            maxWidth: '480px',
+            marginBottom: '20px',
+          }}
+        >
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <span>Thiết bị</span>
+            <select
+              required
+              value={opForm.assetId}
+              onChange={(e) =>
+                setOpForm({ ...opForm, assetId: e.target.value })
+              }
+            >
+              <option value="">-- Chọn thiết bị --</option>
+              {(assets.data?.items ?? []).map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} — {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <span>Từ ngày</span>
+            <input
+              type="date"
+              required
+              value={opForm.periodStart}
+              onChange={(e) =>
+                setOpForm({ ...opForm, periodStart: e.target.value })
+              }
+            />
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <span>Đến ngày</span>
+            <input
+              type="date"
+              required
+              value={opForm.periodEnd}
+              onChange={(e) =>
+                setOpForm({ ...opForm, periodEnd: e.target.value })
+              }
+            />
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <span>Số giờ vận hành</span>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              required
+              placeholder="VD: 720"
+              value={opForm.operatingHours}
+              onChange={(e) =>
+                setOpForm({ ...opForm, operatingHours: e.target.value })
+              }
+            />
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <span>Ghi chú</span>
+            <input
+              type="text"
+              placeholder="Tuỳ chọn"
+              value={opForm.notes}
+              onChange={(e) => setOpForm({ ...opForm, notes: e.target.value })}
+            />
+          </label>
+          <div>
+            <button type="submit" className="primary">
+              Lưu giờ vận hành
+            </button>
+          </div>
+        </form>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Thiết bị</th>
+              <th>Từ ngày</th>
+              <th>Đến ngày</th>
+              <th>Giờ vận hành</th>
+              <th>Ghi chú</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(operatingPeriods.data ?? []).length === 0 ? (
+              <tr>
+                <td colSpan={6}>Chưa có lịch sử giờ vận hành theo kỳ.</td>
+              </tr>
+            ) : (
+              (operatingPeriods.data ?? []).map((p) => (
+                <tr key={p.id}>
+                  <td>
+                    {p.assetCode} — {p.assetName}
+                  </td>
+                  <td>{p.periodStart}</td>
+                  <td>{p.periodEnd}</td>
+                  <td>{p.operatingHours}</td>
+                  <td>{p.notes ?? '—'}</td>
+                  <td>
+                    <button
+                      type="button"
+                      onClick={() => deleteOperatingPeriod(p.id)}
+                    >
+                      Xoá
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
       </section>
     </>
   );
