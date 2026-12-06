@@ -2,10 +2,10 @@
   --ink: #1e293b;
   --muted: #64748b;
   --surface: #ffffff;
-  --canvas: #f8fafc;
-  --border: #e2e8f0;
-  --accent: #1e40af;
-  --accent-dark: #1e3a8a;
+  --canvas: #e8f7f2;
+  --border: #cbd5e1;
+  --accent: #1d4ed8;
+  --accent-dark: #1e40af;
   font-family:
     Inter,
     Segoe UI,
@@ -87,9 +87,9 @@ h2 {
   grid-template-columns: 224px minmax(0, 1fr);
 }
 .sidebar {
-  background: var(--surface);
-  color: var(--ink);
-  border-right: 1px solid var(--border);
+  background: #0f2942;
+  color: #ffffff;
+  border-right: 1px solid #1e3a5f;
   display: flex;
   flex-direction: column;
   padding: 24px 14px;
@@ -102,12 +102,13 @@ h2 {
   padding: 0 9px;
 }
 .brand strong {
+  color: #ffffff;
   font-size: 0.82rem;
   letter-spacing: 0.04em;
 }
 .brand small {
   display: block;
-  color: var(--muted);
+  color: #94a3b8;
   font-size: 0.74rem;
   margin-top: 3px;
 }
@@ -136,23 +137,58 @@ h2 {
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #52616d;
+  color: #cbd5e1;
   padding: 10px 12px;
   border-radius: 8px;
   font-size: 0.88rem;
   font-weight: 600;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+.sidebar nav a:active {
+  transform: scale(0.985);
+}
+.sidebar nav a::after {
+  content: '';
+  margin-left: auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #34d399;
+  flex-shrink: 0;
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 .sidebar nav a svg {
   flex-shrink: 0;
 }
-.sidebar nav a:hover,
-.sidebar nav a.active {
-  color: #1d4ed8;
-  background: #eff6ff;
+.sidebar nav a:hover {
+  color: #ffffff;
+  background: #193756;
   text-decoration: none;
 }
 .sidebar nav a.active {
+  color: #ffffff;
+  background: #1d4ed8;
   font-weight: 750;
+  text-decoration: none;
+}
+.sidebar nav a.active::after {
+  opacity: 1;
+  transform: scale(1);
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.28);
+  animation: navDotPulse 0.6s ease-out;
+}
+@keyframes navDotPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.65);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(52, 211, 153, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.28);
+  }
 }
 .sidebar-note {
   margin-top: auto;
@@ -169,17 +205,17 @@ h2 {
   gap: 10px;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
-  background: #f1f5f9;
-  color: var(--ink);
+  border: 1px solid #1e3a5f;
+  background: #091a2b;
+  color: #ffffff;
   text-decoration: none;
   min-width: 0;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 .sidebar-profile:hover,
 .sidebar-profile.active {
-  background: #edf2fc;
-  border-color: #c7d7f7;
+  background: #132c45;
+  border-color: #2c5282;
   text-decoration: none;
 }
 .sidebar-avatar {
@@ -200,6 +236,7 @@ h2 {
   min-width: 0;
 }
 .sidebar-user-info strong {
+  color: #ffffff;
   font-size: 0.84rem;
   line-height: 1.25;
   white-space: nowrap;
@@ -210,7 +247,7 @@ h2 {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: var(--muted);
+  color: #cbd5e1;
   font-size: 0.73rem;
   margin-top: 2px;
   line-height: 1.3;
@@ -238,6 +275,10 @@ h2 {
 }
 .main-column {
   min-width: 0;
+  background:
+    radial-gradient(circle at 12% 8%, #d1fae5 0%, transparent 45%),
+    radial-gradient(circle at 88% 15%, #ccfbf1 0%, transparent 40%),
+    #e8f7f2;
 }
 .topbar {
   min-height: 70px;
@@ -273,12 +314,12 @@ h2 {
   margin-top: 3px;
 }
 .ghost {
-  background: transparent;
-  color: var(--accent);
-  border: 1px solid var(--border);
+  background: #fef3c7;
+  color: #78350f;
+  border: 1px solid #fcd34d;
 }
 .ghost:hover {
-  background: #edf2fc;
+  background: #fde68a;
 }
 .content {
   max-width: 1200px;
@@ -721,16 +762,19 @@ input[type='file'] {
   background: #fef2f2;
   color: #b91c1c;
   border: 1px solid #fecaca;
+  border-left: 4px solid #b91c1c;
 }
 .alert.success {
   background: #f0fdf4;
   color: #15803d;
   border: 1px solid #bbf7d0;
+  border-left: 4px solid #15803d;
 }
 .alert.warning {
   background: #fffbeb;
   color: #b45309;
   border: 1px solid #fde68a;
+  border-left: 4px solid #b45309;
 }
 .error-text {
   color: #a02f2f;
