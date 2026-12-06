@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
@@ -20,6 +21,7 @@ import {
   AssignmentDto,
   AvailabilityDto,
   CompleteWorkDto,
+  CreateOperatingPeriodDto,
   DecisionDto,
   MaterialDto,
   OptionDto,
@@ -183,6 +185,27 @@ export class MaintenanceController {
   }
   @Get('reports/summary') report(@Query() query: ReportQueryDto) {
     return this.service.report(query);
+  }
+  @Get('operating-periods')
+  listOperatingPeriods(@Query('assetId') assetId?: string) {
+    return this.service.listOperatingPeriods(assetId);
+  }
+  @Post('operating-periods')
+  @Roles(
+    ROLE_CODES.RELIABILITY_EXPERT,
+    ROLE_CODES.MAINTENANCE_MANAGER,
+    ROLE_CODES.OPERATOR,
+  )
+  createOperatingPeriod(
+    @Body() input: CreateOperatingPeriodDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.service.createOperatingPeriod(input, req.principal.id);
+  }
+  @Delete('operating-periods/:id')
+  @Roles(ROLE_CODES.RELIABILITY_EXPERT, ROLE_CODES.MAINTENANCE_MANAGER)
+  deleteOperatingPeriod(@Param('id', IdPipe) id: string) {
+    return this.service.deleteOperatingPeriod(id);
   }
   @Get('reports/export.xlsx')
   async exportExcel(@Query() query: ReportQueryDto, @Res() response: Response) {
